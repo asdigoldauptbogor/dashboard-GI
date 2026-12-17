@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AHI UPT Bogor · Asset Health Intelligence</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230b1a36'/><path d='M18 3 7 18h8l-2 11 12-16h-9l2-10z' fill='%23facc15'/></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg-sy" aria-hidden="true"></div>
+
+<header class="hdr">
+  <div class="hdr-top">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/></svg></div>
+      <div><b>AHI UPT BOGOR</b><small>Asset Health Intelligence</small></div>
+    </div>
+    <div class="hdr-right">
+      <div class="wx-mini" id="wx-mini" title="Cuaca saat ini di GI Bogor Baru">☁ Memuat cuaca…</div>
+      <div class="clock"><b id="clock-t">--.--.--</b><small id="clock-d">—</small></div>
+    </div>
+  </div>
+  <div class="hdr-title">
+    <small>PT PLN (PERSERO) · UPT BOGOR</small>
+    <h1>⚡ Dashboard Asset Health Index Gardu Induk</h1>
+    <p><span class="dot"></span> <span id="data-info">—</span></p>
+  </div>
+</header>
+
+<nav class="tabs" id="menu" aria-label="Jenis peralatan"></nav>
+
+<div class="toolbar">
+  <button class="btn primary" id="btn-filter">☰ Filter <span class="cnt" id="f-count" hidden>0</span></button>
+  <div class="active-f" id="active-f"></div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Cari TECHIDENTNO, bay, merk… (Ctrl+K)" autocomplete="off">
+    <div class="search-res" id="search-res" hidden></div>
+  </div>
+  <button class="btn" id="btn-export">⇩ CSV</button>
+  <button class="btn" id="btn-print">🖨 PDF</button>
+  <button class="btn" id="btn-theme">☀ Light</button>
+  <button class="btn danger" id="btn-reset">↺ Reset</button>
+</div>
+<div class="quick">
+  <span class="ql">FILTER CEPAT</span>
+  <button class="chip red" data-quick="kp">● Critical &amp; Poor</button>
+  <button class="chip red2" data-quick="crit">▲ Hanya Critical (<span id="n-crit">0</span>)</button>
+  <button class="chip purple" data-quick="vital">⚡ GI Tier-1 Anomali</button>
+  <button class="chip cyan" data-quick="tua">⌛ Usia Sangat Tua Anomali</button>
+  <button class="chip amber" data-quick="lewat">⏰ Target Lewat</button>
+</div>
+
+<main class="layout">
+  <div class="col-main">
+    <section class="kpi-band">
+      <div class="card gauge-card">
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 120 120" class="gauge" role="img" aria-label="Persentase AHI">
+            <circle cx="60" cy="60" r="50" class="g-bg"/>
+            <circle cx="60" cy="60" r="50" class="g-fg" id="k-ring" stroke-dasharray="0 315"/>
+          </svg>
+          <div class="gauge-txt"><b class="c2" id="k-pct">—</b><small>PERSENTASE AHI</small></div>
+        </div>
+        <div class="gauge-side">
+          <small class="eyebrow">PERALATAN GARDU INDUK</small>
+          <h2 id="page-title">AHI GARDU INDUK</h2>
+          <p id="page-sub">—</p>
+          <p class="sub">Persentase AHI = aset tidak Critical ÷ jumlah aset</p>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="card stat"><div class="kicon blue"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/></svg></div>
+          <div><small class="eyebrow muted">JUMLAH ASET</small><div class="big" id="k-jml">—</div><p class="sub"><span id="k-good">—</span> Good / Very Good</p></div></div>
+        <div class="card stat"><div class="kicon red"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/></svg></div>
+          <div><small class="eyebrow muted">CRITICAL</small><div class="big c5" id="k-crit">—</div><p class="sub"><span id="k-pcrit">—</span> populasi</p></div></div>
+        <div class="card stat"><div class="kicon amber"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/></svg></div>
+          <div><small class="eyebrow muted">POOR / FAIR</small><div class="big"><span class="c4" id="k-poor">—</span><span class="slash"> / </span><span class="c3" id="k-fair">—</span></div><p class="sub">perlu pemantauan</p></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="sec-h"><h2>⚡ Kesehatan per Tier Gardu Induk</h2><small>Klik untuk filter</small></div>
+      <div class="tiers" id="tiers"></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <div class="sec-h"><h2 id="h-by">Fair / Poor / Critical per Jenis Peralatan</h2><small>Klik batang untuk filter</small></div>
+        <div class="leg3"><span><i class="b5"></i>Critical</span><span><i class="b4"></i>Poor</span><span><i class="b3"></i>Fair</span></div>
+        <div class="hbars" id="by-mtu"></div>
+      </div>
+      <div class="card">
+        <div class="sec-h"><h2>GI dengan Aset Bermasalah Terbanyak</h2><small>10 teratas</small></div>
+        <div class="leg3"><span><i class="b5"></i>Critical</span><span><i class="b4"></i>Poor</span><span><i class="b3"></i>Fair</span></div>
+        <div class="hbars" id="by-gi"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <div class="sec-h"><h2>Distribusi Kategori AHI</h2></div>
+        <div class="donut-wrap"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Distribusi kategori AHI"></svg><div class="legend" id="donut-leg"></div></div>
+      </div>
+      <div class="card">
+        <div class="sec-h"><h2>Usia × Kondisi Aset</h2></div>
+        <div id="heat"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <div class="sec-h"><h2>Tren Bulanan AHI</h2><small id="trend-note">Apr–Des 2026</small></div>
+        <div class="seg" id="trend-seg"><button data-c="5" class="on">Critical</button><button data-c="4" class="on">Poor</button><button data-c="3">Fair</button></div>
+        <div id="trend" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="sec-h"><h2>Parameter Pemicu Terbanyak</h2><small>Aset Fair/Poor/Critical</small></div>
+        <div class="hbars" id="by-pemicu"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="sec-h"><h2>Daftar Aset &amp; Tindak Lanjut</h2>
+        <label class="tog"><input type="checkbox" id="show-all"> Tampilkan juga aset Good / Very Good</label></div>
+      <div class="tinjut" id="tinjut"></div>
+      <div class="tablewrap"><table class="tbl" id="tbl">
+        <thead><tr>
+          <th data-k="ahi">AHI</th><th data-k="gi">Gardu Induk</th><th data-k="bay">Bay</th><th data-k="mtu">Peralatan</th><th data-k="fasa">Fasa</th><th data-k="merk">Merk</th><th data-k="usia">Usia</th><th data-k="tier">Tier</th><th data-k="pemicu">Parameter Pemicu</th><th data-k="rencana">Rencana Tindak Lanjut</th><th data-k="tinjut">Kategori</th><th data-k="target">Target</th>
+        </tr></thead><tbody></tbody></table></div>
+      <div class="pager" id="pager"></div>
+    </section>
+  </div>
+
+  <aside class="col-side">
+    <section class="card wx-card">
+      <div class="sec-h"><h2>🌦 Cuaca Realtime GI</h2><small id="wx-upd">—</small></div>
+      <div id="wx-sum" class="wx-sum"></div>
+      <div id="wx-alert"></div>
+      <div class="wx-list" id="wx-list"><div class="empty">Memuat data cuaca…</div></div>
+      <p class="sub" style="margin-top:8px">Sumber: Open-Meteo, diperbarui tiap 15 menit. ⚠ = GI dengan aset Critical/Poor saat cuaca berisiko (petir, hujan lebat, angin kencang).</p>
+    </section>
+    <section class="card">
+      <div class="sec-h"><h2>Peta Gardu Induk</h2><small>Warna = aset terburuk</small></div>
+      <div id="map"></div>
+    </section>
+    <section class="card">
+      <div class="sec-h"><h2>Perubahan AHI Okt → Nov</h2></div>
+      <div class="chg" id="chg"></div>
+      <div class="tablewrap small"><table class="tbl" id="chg-tbl"><thead><tr><th>Aset</th><th>GI</th><th>Okt</th><th>Nov</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </aside>
+</main>
+
+<footer class="foot" id="foot">—</footer>
+
+<div class="drawer-bg" id="drawer-bg" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Filter">
+  <div class="sec-h"><h2>Filter Data</h2><button class="btn icon" id="drawer-x" aria-label="Tutup">✕</button></div>
+  <div class="fgrid" id="fgrid"></div>
+  <button class="btn danger" id="btn-reset2" style="margin-top:14px;width:100%">↺ Hapus semua filter</button>
+</aside>
+
+<div class="modal" id="modal" hidden><div class="modal-box"><button class="btn icon close" id="modal-x" aria-label="Tutup">✕</button><div id="modal-body"></div></div></div>
+<div class="tip" id="tip" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
