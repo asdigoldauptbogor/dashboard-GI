@@ -13,7 +13,7 @@
    ========================================================= */
 window.AHI_CONFIG = {
   spreadsheetId: "1ceD2ghGCfJQ0PhOkeMcKZJZHFnxhy8Ud4M_UUjNjv5U",
-  pubId: "",
+  pubId: "2PACX-1vR3JAO6IZhoWYczWzXLKsgEuGKI5H3dDrwME_7tA1qeAQ3oMhEZ1dFVlgaeTQMqY_Mr9Nm8J5yW-isr",
 
   // gid tiap sheet (angka setelah gid= di URL sheet)
   sheets: {
