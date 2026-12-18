@@ -4,6 +4,22 @@
   const D = window.AHI_DATA;
   if (!D) { document.body.innerHTML = '<p style="padding:40px">data.js tidak ditemukan.</p>'; return; }
   const ALL = D.assets;
+  const CFG = window.AHI_CONFIG || {};
+  const PKAT = window.AHI_PEMICU_KAT || (() => []);
+  const M_ = D.months || [], LAST = M_.length - 1;
+  const CL = { cur: M_[LAST] || 'Bln ini', prev: M_[LAST - 1] || 'Bln lalu', prev2: M_[LAST - 2] || '2 bln lalu' };
+  D.periode = (D.monthsFull || [])[LAST] || D.periode || '';
+  let BASIS = localStorage.getItem('ahi-basis') || CFG.ahiUtama || 'evaluasi';
+  const val = (h) => (!h ? null : BASIS === 'evaluasi' ? (h[1] ?? h[0]) : (h[0] ?? h[1]));
+  function applyBasis() {
+    ALL.forEach((r) => {
+      r.ahi = val(r.h[LAST]); r.okt = LAST >= 1 ? val(r.h[LAST - 1]) : null; r.sep = LAST >= 2 ? val(r.h[LAST - 2]) : null;
+      const d = (r.det && r.det[LAST]) || {};
+      r.pemicu = BASIS === 'evaluasi' ? (d.pemEval || d.pemSys) : d.pemSys;
+      r.pk = PKAT(r.pemicu); r.rencana = d.rencana; r.target = d.target; r.tinjut = d.tinjut;
+    });
+  }
+  applyBasis();
   const LBL = { 5: 'Critical', 4: 'Poor', 3: 'Fair', 2: 'Good', 1: 'Very Good', 0: 'Tanpa AHI' };
   const COLOR = (lv) => `var(--c${lv || 0})`;
   const nf = new Intl.NumberFormat('id-ID');
@@ -19,7 +35,7 @@
   const FILTERS = [
     ['ultg', 'ULTG', (r) => r.ultg], ['gi', 'GARDU INDUK', (r) => r.gi], ['tier', 'TIER GI', (r) => r.tier],
     ['sub', 'SUB SISTEM', (r) => r.sub], ['bay', 'BAY', (r) => r.bay], ['mtu', 'MTU', (r) => r.mtu],
-    ['fasa', 'FASA', (r) => r.fasa], ['usia', 'KATEGORI USIA', (r) => r.usiak], ['ahi', 'KATEGORI AHI', (r) => LBL[r.ahi || 0]],
+    ['fasa', 'FASA', (r) => r.fasa], ['hartrans', 'HARTRANS', (r) => r.hartrans], ['tierBay', 'TIER BAY', (r) => r.tierBay], ['kritikal', 'GI KRITIKAL', (r) => r.kritikal], ['usia', 'KATEGORI USIA', (r) => r.usiak], ['ahi', 'KATEGORI AHI', (r) => LBL[r.ahi || 0]],
     ['tinjut', 'KATEGORI TINJUT', (r) => r.tinjut || (r.ahi >= 4 ? 'Belum ada kategori' : null)],
     ['pemicu', 'KATEGORI PEMICU', (r) => r.pk]
   ];
@@ -27,7 +43,7 @@
 
   // ---------- filtering ----------
   function pass(r, skip) {
-    if (S.page !== 'ALL' && r.mtu !== S.page) return false;
+    if (S.page !== 'ALL' && !S.page.startsWith('PROG:') && r.mtu !== S.page) return false;
     for (const [k, , get] of FILTERS) {
       if (k === skip || !S.f[k]) continue;
       const v = get(r);
@@ -59,8 +75,18 @@
       const b = document.createElement('button');
       b.className = S.page === k ? 'on' : '';
       b.innerHTML = `<span>${esc(name)}</span><span class="n ${crit ? 'bad' : ''}" title="${crit} Critical dari ${rs.length} aset">${crit ? crit + ' ⚠' : nf.format(rs.length)}</span>`;
-      b.onclick = () => { S.page = k; delete S.f.mtu; S.pg = 0; render(); };
+      b.onclick = () => { S.page = k; sessionStorage.setItem('asdig-page', k); sessionStorage.setItem('asdig-mtu', k); delete S.f.mtu; S.pg = 0; render(); };
       m.append(b);
+    });
+    const sh = $('#sheets'); sh.innerHTML = '';
+    const isP = S.page.startsWith('PROG:');
+    const mk = (no, name, sub, on, click) => { const b = document.createElement('button'); b.className = on ? 'on' : ''; b.innerHTML = `<i>${no}</i><span><b>${esc(name)}</b><small>${sub}</small></span>`; b.onclick = click; sh.append(b); };
+    const critAll = ALL.filter((r) => r.ahi === 5).length;
+    mk(1, 'AHI MTU', `${nf.format(ALL.length)} aset · ${critAll} Critical`, !isP, () => { if (isP) { S.page = sessionStorage.getItem('asdig-mtu') || 'ALL'; sessionStorage.setItem('asdig-page', S.page); render(); } });
+    (D.prog || []).forEach((p, k) => {
+      const st = p.rows.flatMap((r) => r.st).filter(Boolean); const done = st.filter((v) => /^(selesai|sudah|done|ok|✓|true)/i.test(v)).length;
+      mk(k + 2, p.judul, `${p.rows.length} bay · ${st.length ? Math.round(done / st.length * 100) : 0}% selesai`, S.page === 'PROG:' + p.key,
+        () => { S.page = 'PROG:' + p.key; sessionStorage.setItem('asdig-page', S.page); render(); scrollTo({ top: 0 }); });
     });
   }
 
@@ -222,16 +248,17 @@
   // ---------- trend ----------
   function renderTrend() {
     const el = $('#trend'); el.innerHTML = '';
-    const keys = S.page === 'ALL' ? Object.keys(D.trend) : (TREND_KEY[S.page] && D.trend[TREND_KEY[S.page]] ? [TREND_KEY[S.page]] : []);
-    $('#trend-note').textContent = `Apr–Des 2026 · ${S.page === 'ALL' ? 'seluruh peralatan' : MTU_NAME[S.page]} UPT Bogor · tidak terpengaruh filter`;
-    if (!keys.length) { el.innerHTML = '<div class="empty">Data tren bulanan tidak tersedia untuk peralatan ini.</div>'; return; }
-    const M = D.months, cats = [...S.trendC].map(Number).sort((a, b) => b - a);
+    const M = D.months || [];
+    $('#trend-note').textContent = `${D.monthsFull ? D.monthsFull[0] : M[0]} – ${D.periode} · ${BASIS === 'evaluasi' ? 'AHI setelah evaluasi' : 'AHI sistem'} · mengikuti filter`;
+    if (M.length < 2) { el.innerHTML = '<div class="empty">Data tren butuh minimal 2 bulan.</div>'; return; }
+    const cats = [...S.trendC].map(Number).sort((a, b) => b - a);
     if (!cats.length) { el.innerHTML = '<div class="empty">Pilih minimal satu kategori.</div>'; return; }
-    const series = cats.map((c) => ({ c, v: M.map((_, i) => keys.reduce((s, k) => s + ((D.trend[k][c] || [])[i] || 0), 0)) }));
+    const rs = rows();
+    const series = cats.map((c) => ({ c, v: M.map((_, i) => rs.reduce((n, r) => n + (val(r.h[i]) === c ? 1 : 0), 0)) }));
     const W = Math.max(300, el.clientWidth), H = 240, ml = 36, mr = 12, mt = 14, mb = 26;
     const max = Math.max(1, ...series.flatMap((s) => s.v));
     const x = (i) => ml + i * (W - ml - mr) / (M.length - 1), y = (v) => mt + (H - mt - mb) * (1 - v / max);
-    let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Tren jumlah aset per kategori AHI, April sampai Desember 2026">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Tren jumlah aset per kategori AHI per bulan">`;
     for (let t = 0; t <= 4; t++) { const v = Math.round(max * t / 4); s += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`; }
     M.forEach((m, i) => { s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${m}</text>`; });
     series.forEach((se) => {
@@ -271,6 +298,7 @@
 
   // ---------- change Okt -> Nov ----------
   function renderChange(rs) {
+    $('#h-chg').textContent = `Perubahan AHI ${CL.prev} → ${CL.cur}`;
     const ch = rs.filter((r) => r.ahi && r.okt && r.ahi !== r.okt);
     const worse = ch.filter((r) => r.ahi > r.okt), better = ch.filter((r) => r.ahi < r.okt);
     $('#chg').innerHTML = `<div><b class="c5">${nf.format(worse.length)}</b><small>Memburuk</small></div><div><b class="c2">${nf.format(better.length)}</b><small>Membaik</small></div><div><b>${nf.format(rs.filter((r) => r.ahi && r.okt && r.ahi === r.okt).length)}</b><small>Tetap</small></div>`;
@@ -323,9 +351,10 @@
 
   // ---------- modal ----------
   function openModal(r) {
-    const f = [['TECHIDENTNO', r.id], ['Peralatan (MTU)', MTU_NAME[r.mtu] || r.mtu], ['ULTG', r.ultg], ['Gardu induk', r.gi], ['Bay', r.bay], ['Fasa', r.fasa], ['Tegangan (kV)', r.teg], ['Merk / Tipe', [r.merk, r.tipe].filter(Boolean).join(' / ')], ['Tahun buat / Usia', `${r.tahun ?? '—'} / ${r.usia ?? '—'} tahun (${r.usiak || '—'})`], ['Tier GI', r.tier], ['Subsistem', r.sub], ['Parameter pemicu', r.pemicu], ['Rencana tindak lanjut', r.rencana], ['Kategori tindak lanjut', r.tinjut], ['Target penyelesaian', r.target]];
+    const f = [['TECHIDENTNO', r.id], ['Peralatan (MTU)', MTU_NAME[r.mtu] || r.mtu], ['ULTG', r.ultg], ['Gardu induk', r.gi], ['Bay', r.bay], ['Fasa', r.fasa], ['Tegangan (kV)', r.teg], ['Merk / Tipe', [r.merk, r.tipe].filter(Boolean).join(' / ')], ['Tahun buat / Usia', `${r.tahun ?? '—'} / ${r.usia ?? '—'} tahun (${r.usiak || '—'})`], ['Tier GI / Tier bay', [r.tier, r.tierBay].filter(Boolean).join(' / ')], ['GI kritikal', r.kritikal], ['Hartrans', r.hartrans], ['Subsistem', r.sub], ['Parameter pemicu (sistem)', r.det && r.det[LAST] ? r.det[LAST].pemSys : null], ['Parameter pemicu', r.pemicu], ['Rencana tindak lanjut', r.rencana], ['Kategori tindak lanjut', r.tinjut], ['Target penyelesaian', r.target]];
     $('#modal-body').innerHTML = `<small class="eyebrow">${esc(MTU_NAME[r.mtu] || r.mtu)} · ${esc(r.gi)}</small><h2 style="margin:4px 0 12px">${esc(r.bay || r.id)} ${esc(r.fasa || '')}</h2>
-      <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px">Riwayat AHI: ${[['Sep', r.sep], ['Okt', r.okt], ['Nov', r.ahi]].map(([m, v]) => `<span>${m} <span class="pill p${v || 0}">${LBL[v || 0]}</span></span>`).join(' → ')}</p>
+      <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px">Riwayat AHI (${BASIS === 'evaluasi' ? 'setelah evaluasi' : 'sistem'}): ${M_.map((m, i) => { const v = val(r.h[i]); return `<span>${m} <span class="pill p${v || 0}">${LBL[v || 0]}</span></span>`; }).join(' → ')}</p>
+      <p class="sub" style="margin:-8px 0 14px">${D.periode}: AHI sistem <b>${LBL[r.h[LAST][0] || 0]}</b> · setelah evaluasi <b>${LBL[r.h[LAST][1] || 0]}</b>${r.det && r.det[LAST] && r.det[LAST].kual ? ' · kualitas data ' + esc(r.det[LAST].kual) : ''}</p>
       <dl class="kv">${f.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v == null || v === '' ? '—' : v)}</dd>`).join('')}</dl>`;
     $('#modal').hidden = false;
   }
@@ -353,7 +382,7 @@
 
   // ---------- export ----------
   $('#btn-export').onclick = () => {
-    const cols = [['id', 'TECHIDENTNO'], ['mtu', 'MTU'], ['ultg', 'ULTG'], ['gi', 'GARDU INDUK'], ['bay', 'BAY'], ['fasa', 'FASA'], ['teg', 'TEG'], ['merk', 'MERK'], ['tipe', 'TIPE'], ['tahun', 'TAHUN BUAT'], ['usia', 'USIA'], ['usiak', 'KATEGORI USIA'], ['ahi', 'AHI ' + D.periode], ['okt', 'AHI OKT'], ['sep', 'AHI SEP'], ['pemicu', 'PARAMETER PEMICU'], ['rencana', 'RENCANA TINDAK LANJUT'], ['tinjut', 'KATEGORI TINJUT'], ['target', 'TARGET'], ['tier', 'TIER GI'], ['sub', 'SUBSISTEM']];
+    const cols = [['id', 'TECHIDENTNO'], ['mtu', 'MTU'], ['ultg', 'ULTG'], ['gi', 'GARDU INDUK'], ['bay', 'BAY'], ['fasa', 'FASA'], ['teg', 'TEG'], ['merk', 'MERK'], ['tipe', 'TIPE'], ['tahun', 'TAHUN BUAT'], ['usia', 'USIA'], ['usiak', 'KATEGORI USIA'], ['ahi', 'AHI ' + D.periode + (BASIS === 'evaluasi' ? ' (SETELAH EVALUASI)' : ' (SISTEM)')], ['okt', 'AHI ' + CL.prev.toUpperCase()], ['sep', 'AHI ' + CL.prev2.toUpperCase()], ['pemicu', 'PARAMETER PEMICU'], ['rencana', 'RENCANA TINDAK LANJUT'], ['tinjut', 'KATEGORI TINJUT'], ['target', 'TARGET'], ['tier', 'TIER GI'], ['tierBay', 'TIER BAY'], ['hartrans', 'HARTRANS'], ['sub', 'SUBSISTEM']];
     const q = (v) => { v = v == null ? '' : String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const lines = [cols.map((c) => c[1]).join(',')].concat(tableRows.map((r) => cols.map(([k]) => q(['ahi', 'okt', 'sep'].includes(k) ? (r[k] ? r[k] + ' - ' + LBL[r[k]] : '') : r[k])).join(',')));
     const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -385,6 +414,7 @@
     $('#clock-d').textContent = now.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
   }
   setInterval(tick, 1000); tick();
+  { const m = document.cookie.match(/(?:^|; )ahi_user=([^;]+)/); if (m) $('#who').textContent = decodeURIComponent(m[1]) + ' · Keluar'; }
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderTrend, 150); });
 
   // ---------- cuaca realtime (Open-Meteo) ----------
@@ -465,14 +495,23 @@
   }
   loadWx(); setInterval(loadWx, 15 * 60 * 1000);
 
+  document.querySelectorAll('#basis button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.b === BASIS);
+    b.onclick = () => { BASIS = b.dataset.b; localStorage.setItem('ahi-basis', BASIS); applyBasis(); document.querySelectorAll('#basis button').forEach((x) => x.classList.toggle('on', x === b)); render(); };
+  });
   function render() {
+    const isProg = S.page.startsWith('PROG:');
+    document.body.classList.toggle('prog-mode', isProg);
+    if (isProg) { renderMenu(); window.renderProg && window.renderProg(S.page.slice(5), D.prog, $('#prog')); return; }
     const rs = rows();
     renderMenu(); renderFilters(); renderKpi(rs); renderTiers(rs); renderDonut(rs); renderHeat(rs);
     renderBars(rs); renderTrend(); renderMap(rs); renderChange(rs); renderTable(rs); renderWx();
     const nf_ = Object.keys(S.f).length + (S.quick ? 1 : 0);
-    $('#data-info').textContent = `AHI ${D.periode} · ${nf.format(rs.length)} dari ${nf.format(ALL.length)} aset${nf_ ? ` · ${nf_} filter aktif` : ''}`;
+    $('#data-info').textContent = `${D.live ? 'Live Google Sheets · ' : 'Data cadangan · '}AHI ${D.periode} (${BASIS === 'evaluasi' ? 'setelah evaluasi' : 'sistem'}) · ${nf.format(rs.length)} dari ${nf.format(ALL.length)} aset${nf_ ? ` · ${nf_} filter aktif` : ''}`;
   }
   $('#foot').textContent = `Sumber: ${D.sumber} · AHI ${D.periode} · diperbarui ${D.dibuat} · Persentase AHI = aset bukan Critical ÷ jumlah aset`;
+  const sp = sessionStorage.getItem('asdig-page');
+  if (sp && (sp === 'ALL' || ALL.some((r) => r.mtu === sp) || (D.prog || []).some((p) => 'PROG:' + p.key === sp))) S.page = sp;
   setTheme(localStorage.getItem('ahi-theme') || 'dark');
   render();
 })();

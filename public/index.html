@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AHI UPT Bogor · Asset Health Intelligence</title>
+<title>Dashboard ASDIG UPT Bogor</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230b1a36'/><path d='M18 3 7 18h8l-2 11 12-16h-9l2-10z' fill='%23facc15'/></svg>">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="style.css">
@@ -15,7 +15,7 @@
   <div class="hdr-top">
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor"/></svg></div>
-      <div><b>AHI UPT BOGOR</b><small>Asset Health Intelligence</small></div>
+      <div><b>ASDIG UPT BOGOR</b><small>Asset Health &amp; Program Kerja</small></div>
     </div>
     <div class="hdr-right">
       <div class="wx-mini" id="wx-mini" title="Cuaca saat ini di GI Bogor Baru">☁ Memuat cuaca…</div>
@@ -24,11 +24,12 @@
   </div>
   <div class="hdr-title">
     <small>PT PLN (PERSERO) · UPT BOGOR</small>
-    <h1>⚡ Dashboard Asset Health Index Gardu Induk</h1>
-    <p><span class="dot"></span> <span id="data-info">—</span></p>
+    <h1>⚡ Dashboard ASDIG Gardu Induk</h1>
+    <p><span class="dot"></span> <span id="data-info">Memuat data…</span></p>
   </div>
 </header>
 
+<nav class="sheets" id="sheets" aria-label="Menu sheet"></nav>
 <nav class="tabs" id="menu" aria-label="Jenis peralatan"></nav>
 
 <div class="toolbar">
@@ -38,10 +39,12 @@
     <input id="q" type="search" placeholder="Cari TECHIDENTNO, bay, merk… (Ctrl+K)" autocomplete="off">
     <div class="search-res" id="search-res" hidden></div>
   </div>
+  <div class="seg basis" id="basis" title="Pilih dasar AHI yang dihitung"><button data-b="evaluasi">AHI setelah evaluasi</button><button data-b="sistem">AHI sistem</button></div>
   <button class="btn" id="btn-export">⇩ CSV</button>
   <button class="btn" id="btn-print">🖨 PDF</button>
   <button class="btn" id="btn-theme">☀ Light</button>
   <button class="btn danger" id="btn-reset">↺ Reset</button>
+  <a class="btn" id="btn-logout" href="/logout" title="Keluar">⏻ <span id="who">Keluar</span></a>
 </div>
 <div class="quick">
   <span class="ql">FILTER CEPAT</span>
@@ -146,12 +149,14 @@
       <div id="map"></div>
     </section>
     <section class="card">
-      <div class="sec-h"><h2>Perubahan AHI Okt → Nov</h2></div>
+      <div class="sec-h"><h2 id="h-chg">Perubahan AHI Bulan Lalu → Bulan Ini</h2></div>
       <div class="chg" id="chg"></div>
       <div class="tablewrap small"><table class="tbl" id="chg-tbl"><thead><tr><th>Aset</th><th>GI</th><th>Okt</th><th>Nov</th></tr></thead><tbody></tbody></table></div>
     </section>
   </aside>
 </main>
+
+<main class="prog-wrap" id="prog"></main>
 
 <footer class="foot" id="foot">—</footer>
 
@@ -166,7 +171,9 @@
 <div class="tip" id="tip" hidden></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="data.js"></script>
-<script src="app.js"></script>
+<script src="config.js"></script>
+<script src="gi-coords.js"></script>
+<script src="prog.js"></script>
+<script src="loader.js"></script>
 </body>
 </html>
