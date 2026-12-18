@@ -18,6 +18,7 @@ window.AHI_CONFIG = {
   // gid tiap sheet (angka setelah gid= di URL sheet)
   sheets: {
     aset: { gid: "1434775009", nama: "1. AHI MTU" },
+    lokasi: { gid: "363370038", nama: "LOKASI GARDU INDUK" },
     program: [
       { key: "pk", gid: "898652488", nama: "2. PROGRAM KERJA", judul: "Program Kerja Trafo" },
       { key: "pd", gid: "270768592", nama: "3. PENGUJIAN PD 2027", judul: "Pengujian PD 2027" },
@@ -27,9 +28,6 @@ window.AHI_CONFIG = {
 
   // Nama UPT (kolom NAMAUPT)
   upt: "UPT BOGOR",
-
-  // AHI utama saat dashboard dibuka: "evaluasi" (AHI SETELAH EVALUASI) atau "sistem" (kolom AHI)
-  ahiUtama: "evaluasi",
 
   // Seberapa sering dashboard mengecek perubahan di Google Sheets (menit).
   // Catatan: Google memperbarui CSV hasil "Publikasikan ke web" kira-kira tiap 5 menit.

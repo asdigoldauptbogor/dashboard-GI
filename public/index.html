@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard ASDIG UPT Bogor</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230b1a36'/><path d='M18 3 7 18h8l-2 11 12-16h-9l2-10z' fill='%23facc15'/></svg>">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -39,7 +39,6 @@
     <input id="q" type="search" placeholder="Cari TECHIDENTNO, bay, merk… (Ctrl+K)" autocomplete="off">
     <div class="search-res" id="search-res" hidden></div>
   </div>
-  <div class="seg basis" id="basis" title="Pilih dasar AHI yang dihitung"><button data-b="evaluasi">AHI setelah evaluasi</button><button data-b="sistem">AHI sistem</button></div>
   <button class="btn" id="btn-export">⇩ CSV</button>
   <button class="btn" id="btn-print">🖨 PDF</button>
   <button class="btn" id="btn-theme">☀ Light</button>
@@ -86,6 +85,12 @@
     <section class="card">
       <div class="sec-h"><h2>⚡ Kesehatan per Tier Gardu Induk</h2><small>Klik untuk filter</small></div>
       <div class="tiers" id="tiers"></div>
+    </section>
+
+    <section class="card map-card">
+      <div class="sec-h"><h2>🗺 Peta Lokasi Gardu Induk</h2><small id="map-note">Warna = kondisi aset terburuk · ukuran = jumlah aset · klik titik untuk detail</small></div>
+      <div class="map-leg"><span><i style="background:var(--c5)"></i>Ada Critical</span><span><i style="background:var(--c4)"></i>Ada Poor</span><span><i style="background:var(--c3)"></i>Ada Fair</span><span><i style="background:var(--c2)"></i>Semua Good/Very Good</span><span><i style="background:var(--c0)"></i>Tidak ada aset sesuai filter</span></div>
+      <div id="map"></div>
     </section>
 
     <section class="grid2">
@@ -145,10 +150,6 @@
       <p class="sub" style="margin-top:8px">Sumber: Open-Meteo, diperbarui tiap 15 menit. ⚠ = GI dengan aset Critical/Poor saat cuaca berisiko (petir, hujan lebat, angin kencang).</p>
     </section>
     <section class="card">
-      <div class="sec-h"><h2>Peta Gardu Induk</h2><small>Warna = aset terburuk</small></div>
-      <div id="map"></div>
-    </section>
-    <section class="card">
       <div class="sec-h"><h2 id="h-chg">Perubahan AHI Bulan Lalu → Bulan Ini</h2></div>
       <div class="chg" id="chg"></div>
       <div class="tablewrap small"><table class="tbl" id="chg-tbl"><thead><tr><th>Aset</th><th>GI</th><th>Okt</th><th>Nov</th></tr></thead><tbody></tbody></table></div>
@@ -170,7 +171,7 @@
 <div class="modal" id="modal" hidden><div class="modal-box"><button class="btn icon close" id="modal-x" aria-label="Tutup">✕</button><div id="modal-body"></div></div></div>
 <div class="tip" id="tip" hidden></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="config.js"></script>
 <script src="gi-coords.js"></script>
 <script src="prog.js"></script>

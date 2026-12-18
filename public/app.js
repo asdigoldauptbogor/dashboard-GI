@@ -9,8 +9,8 @@
   const M_ = D.months || [], LAST = M_.length - 1;
   const CL = { cur: M_[LAST] || 'Bln ini', prev: M_[LAST - 1] || 'Bln lalu', prev2: M_[LAST - 2] || '2 bln lalu' };
   D.periode = (D.monthsFull || [])[LAST] || D.periode || '';
-  let BASIS = localStorage.getItem('ahi-basis') || CFG.ahiUtama || 'evaluasi';
-  const val = (h) => (!h ? null : BASIS === 'evaluasi' ? (h[1] ?? h[0]) : (h[0] ?? h[1]));
+  const BASIS = 'evaluasi'; // angka utama HANYA dari kolom AHI SETELAH EVALUASI
+  const val = (h) => (!h ? null : h[1]);
   function applyBasis() {
     ALL.forEach((r) => {
       r.ahi = val(r.h[LAST]); r.okt = LAST >= 1 ? val(r.h[LAST - 1]) : null; r.sep = LAST >= 2 ? val(r.h[LAST - 2]) : null;
@@ -278,20 +278,40 @@
     if (!map) {
       map = L.map('map', { scrollWheelZoom: false });
       tiles = L.tileLayer(tileUrl(), { attribution: '© OpenStreetMap, © CARTO', maxZoom: 18 }).addTo(map);
+      let tErr = 0; tiles.on('tileerror', () => { if (++tErr === 4) tiles.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png'); });
       layer = L.layerGroup().addTo(map);
     }
     layer.clearLayers();
     const g = new Map();
-    rs.forEach((r) => { if (r.lat == null) return; const o = g.get(r.gi) || { gi: r.gi, lat: r.lat, lon: r.lon, n: 0, c: count([]) }; o.n++; o.c[r.ahi || 0]++; g.set(r.gi, o); });
+    const LOK = new Map((D.lokasi || []).map((o) => [o.gi, o]));
+    const C2 = window.GI_COORDS || {};
+    // semua GI yang punya koordinat (sheet LOKASI GARDU INDUK), dibatasi filter ULTG/GI bila ada
+    const allGi = new Set([...Object.keys(C2), ...ALL.map((r) => r.gi)]);
+    allGi.forEach((gi) => {
+      const c = C2[gi]; if (!c) return;
+      const lk = LOK.get(gi) || {}; const ultg = lk.ultg || (ALL.find((r) => r.gi === gi) || {}).ultg;
+      if (S.f.gi && S.f.gi !== gi) return; if (S.f.ultg && ultg && S.f.ultg !== ultg) return;
+      g.set(gi, { gi, lat: c[0], lon: c[1], n: 0, c: count([]), lk });
+    });
+    rs.forEach((r) => { const o = g.get(r.gi); if (!o) return; o.n++; o.c[r.ahi || 0]++; });
     const pts = [];
+    const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
     g.forEach((o) => {
-      const worst = [5, 4, 3, 2, 1, 0].find((l) => o.c[l]);
-      const col = getComputedStyle(document.documentElement).getPropertyValue('--c' + worst).trim();
-      const m = L.circleMarker([o.lat, o.lon], { radius: 6 + Math.sqrt(o.n) / 2, color: col, fillColor: col, fillOpacity: .75, weight: 2 });
-      const w = WX.byGi[o.gi]; m.bindPopup(`<b>${esc(o.gi)}</b><br>${w ? `${wxInfo(w.code)[0]} ${wxInfo(w.code)[1]} · ${Math.round(w.temp)}°C · angin ${Math.round(w.wind)} km/j<br>` : ''}${nf.format(o.n)} aset<br><span style="color:${getComputedStyle(document.documentElement).getPropertyValue('--c5')}">${o.c[5]} Critical</span> · ${o.c[4]} Poor · ${o.c[3]} Fair<br><a href="#" data-gi="${esc(o.gi)}">Filter GI ini</a>`);
+      const worst = o.n ? [5, 4, 3, 2, 1, 0].find((l) => o.c[l]) : 0;
+      const col = css('--c' + (worst === 1 ? 2 : worst));
+      const m = L.circleMarker([o.lat, o.lon], { radius: o.n ? 7 + Math.sqrt(o.n) / 1.6 : 6, color: col, fillColor: col, fillOpacity: o.n ? .8 : .35, weight: 2 });
+      const lk = o.lk, w = WX.byGi[o.gi];
+      const loc = [lk.desa, lk.kec, lk.kab].filter(Boolean).join(', ');
+      m.bindTooltip(`${esc(o.gi)}${o.c[5] ? ' · ' + o.c[5] + ' Critical' : ''}`, { direction: 'top' });
+      m.bindPopup(`<b>${esc(o.gi)}</b><br><small>${esc([lk.jenis, lk.teg, lk.ultg ? 'ULTG ' + lk.ultg : null, lk.status].filter(Boolean).join(' · '))}</small>
+        ${loc ? `<br>📍 ${esc(loc)}` : ''}${lk.tgl ? `<br>Operasi sejak ${esc(lk.tgl)}` : ''}<br><small>${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}</small>
+        ${w ? `<br>${wxInfo(w.code)[0]} ${wxInfo(w.code)[1]} · ${Math.round(w.temp)}°C · angin ${Math.round(w.wind)} km/j` : ''}
+        <hr style="border:0;border-top:1px solid #8884;margin:6px 0">${o.n ? `${nf.format(o.n)} aset · <span style="color:${css('--c5')}">${o.c[5]} Critical</span> · ${o.c[4]} Poor · ${o.c[3]} Fair<br><a href="#" data-gi="${esc(o.gi)}">Filter GI ini</a>` : 'Tidak ada aset sesuai filter'}
+        <br><a href="https://www.google.com/maps?q=${o.lat},${o.lon}" target="_blank" rel="noopener">Buka di Google Maps ↗</a>`);
       m.on('popupopen', (e) => { const a = e.popup.getElement().querySelector('a[data-gi]'); if (a) a.onclick = (ev) => { ev.preventDefault(); setF('gi', a.dataset.gi); }; });
       m.addTo(layer); pts.push([o.lat, o.lon]);
     });
+    $('#map-note').textContent = `${g.size} gardu induk · warna = kondisi aset terburuk · ukuran = jumlah aset`;
     if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 12 });
     setTimeout(() => map.invalidateSize(), 50);
   }
@@ -338,7 +358,7 @@
     tableRows.slice(S.pg * per, S.pg * per + per).forEach((r) => {
       const late = r.ahi >= 4 && r.target && /^\d{4}-\d{2}-\d{2}$/.test(r.target) && r.target < today;
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td><span class="pill p${r.ahi || 0}">${LBL[r.ahi || 0]}</span></td><td>${esc(r.gi)}</td><td>${esc(r.bay || '—')}</td><td>${esc(MTU_NAME[r.mtu] || r.mtu)}</td><td>${esc(r.fasa || '—')}</td><td>${esc(r.merk || '—')}</td><td>${r.usia ?? '—'}</td><td>${esc(r.tier || '—')}</td><td class="w">${esc(r.pemicu || '—')}</td><td class="w">${esc(r.rencana || '—')}</td><td>${esc(r.tinjut || '—')}</td><td class="${late ? 'late' : ''}" style="white-space:nowrap">${esc(r.target || '—')}${late ? ' ⏰' : ''}</td>`;
+      tr.innerHTML = `<td><span class="pill p${r.ahi || 0}">${LBL[r.ahi || 0]}</span></td><td>${esc(r.gi)}</td><td>${esc(r.bay || '—')}</td><td>${esc(MTU_NAME[r.mtu] || r.mtu)}</td><td>${esc(r.fasa || '—')}</td><td>${esc(r.merk || '—')}</td><td>${r.usia ?? '—'}</td><td>${esc(r.tier || '—')}</td><td class="w"><div class="clamp" title="${esc(r.pemicu || '')}">${esc(r.pemicu || '—')}</div></td><td class="w"><div class="clamp" title="${esc(r.rencana || '')}">${esc(r.rencana || '—')}</div></td><td>${esc(r.tinjut || '—')}</td><td class="${late ? 'late' : ''}" style="white-space:nowrap">${esc(r.target || '—')}${late ? ' ⏰' : ''}</td>`;
       tr.onclick = () => openModal(r); tb.append(tr);
     });
     if (!tableRows.length) tb.innerHTML = '<tr><td colspan="12" class="empty">Tidak ada aset untuk filter ini.</td></tr>';
@@ -495,10 +515,7 @@
   }
   loadWx(); setInterval(loadWx, 15 * 60 * 1000);
 
-  document.querySelectorAll('#basis button').forEach((b) => {
-    b.classList.toggle('on', b.dataset.b === BASIS);
-    b.onclick = () => { BASIS = b.dataset.b; localStorage.setItem('ahi-basis', BASIS); applyBasis(); document.querySelectorAll('#basis button').forEach((x) => x.classList.toggle('on', x === b)); render(); };
-  });
+
   function render() {
     const isProg = S.page.startsWith('PROG:');
     document.body.classList.toggle('prog-mode', isProg);
@@ -507,7 +524,8 @@
     renderMenu(); renderFilters(); renderKpi(rs); renderTiers(rs); renderDonut(rs); renderHeat(rs);
     renderBars(rs); renderTrend(); renderMap(rs); renderChange(rs); renderTable(rs); renderWx();
     const nf_ = Object.keys(S.f).length + (S.quick ? 1 : 0);
-    $('#data-info').textContent = `${D.live ? 'Live Google Sheets · ' : 'Data cadangan · '}AHI ${D.periode} (${BASIS === 'evaluasi' ? 'setelah evaluasi' : 'sistem'}) · ${nf.format(rs.length)} dari ${nf.format(ALL.length)} aset${nf_ ? ` · ${nf_} filter aktif` : ''}`;
+    const kosong = ALL.filter((r) => r.h[LAST][0] && !r.h[LAST][1]).length;
+    $('#data-info').textContent = `${D.live ? 'Live Google Sheets · ' : 'Data cadangan · '}AHI setelah evaluasi ${D.periode} · ${nf.format(rs.length)} dari ${nf.format(ALL.length)} aset${nf_ ? ` · ${nf_} filter aktif` : ''}${kosong ? ` · ⚠ ${nf.format(kosong)} aset kolom AHI SETELAH EVALUASI-nya terbaca kosong${D.mode === 'gviz' ? ' (isi pubId di config.js)' : ''}` : ''}`;
   }
   $('#foot').textContent = `Sumber: ${D.sumber} · AHI ${D.periode} · diperbarui ${D.dibuat} · Persentase AHI = aset bukan Critical ÷ jumlah aset`;
   const sp = sessionStorage.getItem('asdig-page');

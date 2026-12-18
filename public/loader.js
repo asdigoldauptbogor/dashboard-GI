@@ -108,6 +108,31 @@
     return { assets, months: bl.map((b) => SHORT[b.m]), monthsFull: bl.map((b) => MONTHS[b.m].charAt(0) + MONTHS[b.m].slice(1).toLowerCase() + ' ' + b.y) };
   }
 
+  /* ---------- sheet LOKASI GARDU INDUK ---------- */
+  function buildLokasi(rows) {
+    const hi = rows.findIndex((r) => r.some((c) => norm(c) === 'LATITUDE'));
+    if (hi < 0) throw new Error('Kolom Latitude tidak ditemukan di sheet LOKASI GARDU INDUK');
+    const H = rows[hi].map(norm), H2 = (rows[hi + 1] || []).map(norm);
+    const f = (re) => H.findIndex((h) => re.test(h));
+    const I = { gi: f(/^NAMA GI/), ultg: f(/^ULTG$/), jenis: f(/^JENIS/), teg: f(/^TEGANGAN/), tgl: f(/^TANGGAL OPERASI/), status: f(/^STATUS OPERASI/),
+      milik: f(/^STATUS KEPEMILIKAN/), lat: f(/^LATITUDE/), lon: f(/^LONGITUDE/) };
+    const sub = (re) => H2.findIndex((h) => re.test(h));
+    const J = { desa: sub(/DESA|KEL/), kec: sub(/^KEC/), kab: sub(/^KAB|KOTA/), prov: sub(/^PROV/) };
+    const start = H2.some(Boolean) ? hi + 2 : hi + 1;
+    const out = [];
+    rows.slice(start).forEach((r) => {
+      const gi = s(r[I.gi]); const lat = num(r[I.lat]), lon = num(r[I.lon]); if (!gi) return;
+      const o = { gi, lat, lon }; ['ultg', 'jenis', 'teg', 'tgl', 'status', 'milik'].forEach((k) => { o[k] = I[k] >= 0 ? s(r[I[k]]) : null; });
+      Object.entries(J).forEach(([k, i]) => { o[k] = i >= 0 ? s(r[i]) : null; });
+      out.push(o);
+    });
+    return out;
+  }
+  function applyLokasi(list) {
+    const C2 = window.GI_COORDS = window.GI_COORDS || {};
+    (list || []).forEach((o) => { if (o.lat != null && o.lon != null && Math.abs(o.lat) <= 90 && Math.abs(o.lon) <= 180) C2[o.gi] = [o.lat, o.lon]; });
+  }
+
   /* ---------- sheet program kerja / pengujian ---------- */
   function buildProg(rows, meta) {
     const hi = rows.findIndex((r) => r.some((c) => norm(c) === 'GARDU INDUK' || norm(c) === 'NAMAGI'));
@@ -147,12 +172,19 @@
 
   async function start() {
     const SH = C.sheets || {}; let data = null, prog = null, lastHash = null; const errs = [], hashes = {};
+    let lokasi = null;
+    if (SH.lokasi && urlFor(SH.lokasi)) {
+      try { const t = await fetchText(urlFor(SH.lokasi)); hashes.lokasi = hash(t); lokasi = buildLokasi(parseCSV(t)); lokasi.live = true; }
+      catch (e) { console.warn('Sheet lokasi gagal:', e); errs.push('Lokasi: ' + e.message); }
+    }
+    if (!lokasi) { await loadScript('lokasi-data.js').catch(() => null); lokasi = window.LOKASI_RAW ? buildLokasi(window.LOKASI_RAW) : []; }
+    applyLokasi(lokasi);
     const asetUrl = SH.aset && urlFor(SH.aset);
     if (asetUrl) {
       try {
         const t = await fetchText(asetUrl); const A = buildAset(parseCSV(t)); lastHash = hash(t);
         data = { upt: UPT, months: A.months, monthsFull: A.monthsFull, assets: A.assets, live: true,
-          dibuat: new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB', sumber: 'Google Sheets DASHBOARD ASDIG (live)' };
+          dibuat: new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB', sumber: 'Google Sheets DASHBOARD ASDIG (live, ' + (C.pubId ? 'CSV publikasi' : 'link biasa') + ')', mode: C.pubId ? 'pub' : 'gviz' };
       } catch (e) { console.warn('Sheet AHI gagal:', e); errs.push('AHI: ' + e.message); }
       prog = await Promise.all((SH.program || []).map(async (m) => {
         try { const t = await fetchText(urlFor(m)); hashes[m.key] = hash(t); const p = buildProg(parseCSV(t), m); p.live = true; return p; }
@@ -166,6 +198,8 @@
       prog = (SH.program || fb).map((m, i) => (prog && prog[i]) || fb.find((p) => p.key === m.key)).filter(Boolean);
     }
     data.prog = prog;
+    data.lokasi = lokasi;
+    if (!data.live) data.assets.forEach((r) => { const c = (window.GI_COORDS || {})[r.gi]; if (c) { r.lat = c[0]; r.lon = c[1]; } });
     window.AHI_DATA = data;
     await loadScript('app.js');
     // pantau perubahan semua sheet; bila ada yang berubah, muat ulang dengan tetap di tab yang sama
@@ -173,11 +207,12 @@
       setInterval(async () => {
         try {
           if (lastHash && hash(await fetchText(asetUrl)) !== lastHash) return location.reload();
+          if (hashes.lokasi && hash(await fetchText(urlFor(SH.lokasi))) !== hashes.lokasi) return location.reload();
           for (const m of SH.program || []) { if (hashes[m.key] && hash(await fetchText(urlFor(m))) !== hashes[m.key]) return location.reload(); }
         } catch (e) { /* coba lagi nanti */ }
       }, C.refreshMenit * 60000);
     }
   }
-  window.ASDIG_PARSE = { parseCSV, buildAset, buildProg };
+  window.ASDIG_PARSE = { parseCSV, buildAset, buildProg, buildLokasi };
   if (!window.ASDIG_NO_START) start().catch((e) => { document.getElementById('data-info').textContent = 'Gagal memuat data: ' + e.message; });
 })();

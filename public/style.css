@@ -275,3 +275,44 @@ body.prog-mode .layout,body.prog-mode .quick,body.prog-mode .toolbar{display:non
 .sheets button.on small{color:rgba(255,255,255,.8)}
 body.prog-mode #menu{display:none}
 @media (max-width:900px){.sheets{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 10px 0}}
+
+/* ===== v1f: tata letak proporsional ===== */
+html { font-size: clamp(13px, calc(8px + .36vw), 15.5px); }
+html, body { font-size: 1rem; }
+.hdr-title { padding: 14px 22px 14px; }
+.hdr-title h1 { font-size: clamp(22px, 1.6vw, 30px); }
+.hdr-top { padding: 10px 20px; }
+.layout { grid-template-columns: minmax(0, 1fr) clamp(340px, 22vw, 460px); }
+@media (min-width: 1100px) and (max-width: 1599px) { .layout .kpi-band { grid-template-columns: 1fr; } }
+@media (min-width: 1600px) { .layout .kpi-band { grid-template-columns: minmax(360px, 1.25fr) 3fr; align-items: stretch; } }
+@media (min-width: 1100px) {
+  .layout .kpi-band .stats { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .layout .kpi-band .stat { align-items: center; }
+  .gauge-wrap, .gauge { width: 120px; height: 120px; }
+}
+.tbl td .clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tbl tr:hover td .clamp { -webkit-line-clamp: unset; }
+.tablewrap { max-height: 72vh; }
+.wx-list { max-height: 46vh; }
+#map { height: clamp(280px, 34vh, 460px); }
+/* halaman program kerja */
+@media (min-width: 1100px) {
+  .prog-wrap .kpi-band { grid-template-columns: minmax(360px, 1.4fr) 2fr; }
+  .prog-wrap .gauge-card { align-self: stretch; }
+  .stats.p-ultgs { align-content: stretch; grid-auto-rows: 1fr; }
+}
+.p-ultg { justify-content: center; }
+.p-grid { grid-template-columns: minmax(280px, 1fr) 3fr; align-items: start; }
+.p-gis { max-height: none; overflow: visible; }
+.prog-wrap .tablewrap { max-height: none; }
+.p-tbl td { white-space: nowrap; }
+.p-tbl td.w { white-space: normal; min-width: 160px; }
+@media (min-width: 1700px) { .p-gis { display: grid; grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .p-grid { grid-template-columns: 1fr; } .p-gis { max-height: 420px; overflow: auto; } }
+@media (min-width: 1100px) { .layout .gauge-txt b { font-size: 20px; } .layout .gauge-txt small { font-size: 8px; } .layout .gauge-side h2 { font-size: 21px; } }
+/* peta lokasi GI */
+.map-card #map { height: clamp(380px, 52vh, 620px); }
+.p-map { height: clamp(320px, 42vh, 520px); border-radius: 10px; overflow: hidden; background: var(--panel2); }
+.map-leg { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
+.map-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.leaflet-popup-content { font-size: 12.5px; line-height: 1.5; }

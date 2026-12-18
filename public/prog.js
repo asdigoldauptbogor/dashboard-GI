@@ -4,6 +4,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = new Intl.NumberFormat('id-ID');
   const ST = {}; // filter per halaman
+  let pmap = null;
   function cls(v) {
     if (v == null) return 'na';
     if (/^(selesai|sudah|done|ok|ya|terlaksana|✓|true|v)\b/i.test(v)) return 'done';
@@ -77,6 +78,9 @@
       </section>
       <section class="p-items">${itemCards || '<div class="card empty">Belum ada kolom status yang terisi.</div>'}</section>
       ${empty.length ? `<p class="sub p-note">Kolom belum diisi di sheet: ${empty.map(esc).join(', ')}.</p>` : ''}
+      <section class="card"><div class="sec-h"><h2>🗺 Peta Progres per Gardu Induk</h2><small>Warna = % realisasi · klik titik untuk filter</small></div>
+        <div class="map-leg"><span><i style="background:var(--c2)"></i>100%</span><span><i style="background:var(--c3)"></i>50–99%</span><span><i style="background:var(--c5)"></i>&lt; 50%</span></div>
+        <div id="p-map" class="p-map"></div></section>
       <section class="grid2 p-grid">
         <div class="card"><div class="sec-h"><h2>Progres per Gardu Induk</h2><small>Terendah di atas · klik untuk filter</small></div><div class="p-gis">${giHtml}</div></div>
         <div class="card"><div class="sec-h"><h2>Daftar Bay</h2>
@@ -91,6 +95,27 @@
       </section>`;
     const di = document.getElementById('data-info'); if (di) di.textContent = `${P.live ? 'Live Google Sheets' : 'Data cadangan'} · ${P.judul} · ${base.length} bay · realisasi ${cells.length ? Math.round(pct) : 0}%`;
     const rer = () => window.renderProg(key, progs, el);
+    // peta
+    if (pmap) { pmap.remove(); pmap = null; }
+    const mel = el.querySelector('#p-map');
+    if (!window.L) mel.innerHTML = '<div class="empty">Peta tidak dapat dimuat (tidak ada koneksi ke server peta).</div>';
+    else {
+      const dark = document.documentElement.dataset.theme !== 'light';
+      pmap = L.map(mel, { scrollWheelZoom: false });
+      const tl = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { attribution: '© OpenStreetMap, © CARTO', maxZoom: 18 }).addTo(pmap);
+      let tErr = 0; tl.on('tileerror', () => { if (++tErr === 4) tl.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png'); });
+      const C2 = window.GI_COORDS || {}, pts = [], css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+      giList.forEach((g) => {
+        const c = C2[g.gi]; if (!c) return;
+        const p = g.n ? g.d / g.n * 100 : 0, cl = css(p >= 100 ? '--c2' : p >= 50 ? '--c3' : '--c5');
+        const m = L.circleMarker(c, { radius: 7 + Math.sqrt(g.bay) * 2, color: cl, fillColor: cl, fillOpacity: .8, weight: f.gi === g.gi ? 4 : 2 }).addTo(pmap);
+        m.bindTooltip(`${short(g.gi)} · ${Math.round(p)}% (${g.d}/${g.n})`, { direction: 'top' });
+        m.on('click', () => { f.gi = f.gi === g.gi ? '' : g.gi; rer(); });
+        pts.push(c);
+      });
+      if (pts.length) pmap.fitBounds(pts, { padding: [30, 30], maxZoom: 12 });
+      setTimeout(() => pmap && pmap.invalidateSize(), 60);
+    }
     el.querySelectorAll('.p-gi').forEach((b) => b.onclick = () => { f.gi = f.gi === b.dataset.gi ? '' : b.dataset.gi; rer(); });
     el.querySelectorAll('.p-ultg').forEach((b) => b.onclick = () => { f.ultg = f.ultg === b.dataset.u ? '' : b.dataset.u; f.gi = ''; rer(); });
     el.querySelector('#p-ultg').onchange = (e) => { f.ultg = e.target.value; f.gi = ''; rer(); };
