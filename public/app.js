@@ -277,8 +277,7 @@
     if (!window.L) { $('#map').innerHTML = '<div class="empty">Peta tidak dapat dimuat (tidak ada koneksi ke server peta).</div>'; return; }
     if (!map) {
       map = L.map('map', { scrollWheelZoom: false });
-      tiles = L.tileLayer(tileUrl(), { attribution: '© OpenStreetMap, © CARTO', maxZoom: 18 }).addTo(map);
-      let tErr = 0; tiles.on('tileerror', () => { if (++tErr === 4) tiles.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png'); });
+      tiles = window.addBaseLayers(map);
       layer = L.layerGroup().addTo(map);
     }
     layer.clearLayers();
@@ -414,7 +413,7 @@
   function setTheme(t) {
     document.documentElement.dataset.theme = t; localStorage.setItem('ahi-theme', t);
     $('#btn-theme').textContent = t === 'dark' ? '☀ Light' : '☾ Dark';
-    if (tiles) tiles.setUrl(tileUrl());
+    // peta dasar dipilih lewat tombol lapisan di pojok kanan atas peta
   }
   $('#btn-theme').onclick = () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); render(); };
   $('#btn-reset').onclick = () => { S.f = {}; S.quick = null; S.pg = 0; render(); };

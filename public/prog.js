@@ -102,8 +102,7 @@
     else {
       const dark = document.documentElement.dataset.theme !== 'light';
       pmap = L.map(mel, { scrollWheelZoom: false });
-      const tl = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { attribution: '© OpenStreetMap, © CARTO', maxZoom: 18 }).addTo(pmap);
-      let tErr = 0; tl.on('tileerror', () => { if (++tErr === 4) tl.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png'); });
+      window.addBaseLayers(pmap);
       const C2 = window.GI_COORDS || {}, pts = [], css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
       giList.forEach((g) => {
         const c = C2[g.gi]; if (!c) return;
