@@ -1,0 +1,10 @@
+{
+  "name": "dashboard-asdig-upt-bogor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard ASDIG UPT Bogor: AHI + program kerja gardu induk",
+  "scripts": {
+    "build": "echo 'Situs statis, tidak perlu build'"
+  },
+  "type": "module"
+}
