@@ -78,7 +78,7 @@
       </section>
       <section class="p-items">${itemCards || '<div class="card empty">Belum ada kolom status yang terisi.</div>'}</section>
       ${empty.length ? `<p class="sub p-note">Kolom belum diisi di sheet: ${empty.map(esc).join(', ')}.</p>` : ''}
-      <section class="card"><div class="sec-h"><h2>🗺 Peta Progres per Gardu Induk</h2><small>Warna = % realisasi · klik titik untuk filter</small></div>
+      <section class="card"><div class="sec-h"><h2>🗺 Peta Progres per Gardu Induk</h2><small>Warna = % realisasi · label = cuaca saat ini · klik titik untuk detail, klik 2x untuk filter</small></div>
         <div class="map-leg"><span><i style="background:var(--c2)"></i>100%</span><span><i style="background:var(--c3)"></i>50–99%</span><span><i style="background:var(--c5)"></i>&lt; 50%</span></div>
         <div id="p-map" class="p-map"></div></section>
       <section class="grid2 p-grid">
@@ -108,8 +108,10 @@
         const c = C2[g.gi]; if (!c) return;
         const p = g.n ? g.d / g.n * 100 : 0, cl = css(p >= 100 ? '--c2' : p >= 50 ? '--c3' : '--c5');
         const m = L.circleMarker(c, { radius: 7 + Math.sqrt(g.bay) * 2, color: cl, fillColor: cl, fillOpacity: .8, weight: f.gi === g.gi ? 4 : 2 }).addTo(pmap);
-        m.bindTooltip(`${short(g.gi)} · ${Math.round(p)}% (${g.d}/${g.n})`, { direction: 'top' });
-        m.on('click', () => { f.gi = f.gi === g.gi ? '' : g.gi; rer(); });
+        const X = window.ASDIG_WX, w = X && X.WX.byGi[g.gi];
+        if (w) { const ri = X.wxRisk(w); m.bindTooltip(`${X.wxInfo(w.code)[0]} ${Math.round(w.temp)}°${ri >= 2 ? ' ⚠' : ''}`, { permanent: true, direction: 'top', offset: [0, -8], className: 'wx-tip' + (ri >= 2 ? ' risk' : '') }); }
+        m.bindPopup(`<b>${esc(g.gi)}</b><br>Realisasi ${Math.round(p)}% (${g.d}/${g.n} pekerjaan, ${g.bay} bay)${w ? `<br>${window.ASDIG_WX.wxInfo(w.code)[0]} ${esc(window.ASDIG_WX.wxInfo(w.code)[1])} · ${Math.round(w.temp)}°C · angin ${Math.round(w.wind)} km/j · hujan ${w.pop6 ?? 0}%` : ''}`);
+        m.on('dblclick', () => { f.gi = f.gi === g.gi ? '' : g.gi; rer(); });
         pts.push(c);
       });
       if (pts.length) pmap.fitBounds(pts, { padding: [30, 30], maxZoom: 12 });

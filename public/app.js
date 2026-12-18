@@ -39,7 +39,7 @@
     ['tinjut', 'KATEGORI TINJUT', (r) => r.tinjut || (r.ahi >= 4 ? 'Belum ada kategori' : null)],
     ['pemicu', 'KATEGORI PEMICU', (r) => r.pk]
   ];
-  const S = { page: 'ALL', f: {}, quick: null, showAll: false, sort: { k: 'ahi', asc: false }, pg: 0, trendC: new Set(['5', '4']) };
+  const S = { wxOn: localStorage.getItem('asdig-wxmap') !== '0', page: 'ALL', f: {}, quick: null, showAll: false, sort: { k: 'ahi', asc: false }, pg: 0, trendC: new Set(['5', '4']) };
 
   // ---------- filtering ----------
   function pass(r, skip) {
@@ -301,7 +301,10 @@
       const m = L.circleMarker([o.lat, o.lon], { radius: o.n ? 7 + Math.sqrt(o.n) / 1.6 : 6, color: col, fillColor: col, fillOpacity: o.n ? .8 : .35, weight: 2 });
       const lk = o.lk, w = WX.byGi[o.gi];
       const loc = [lk.desa, lk.kec, lk.kab].filter(Boolean).join(', ');
-      m.bindTooltip(`${esc(o.gi)}${o.c[5] ? ' · ' + o.c[5] + ' Critical' : ''}`, { direction: 'top' });
+      if (w && S.wxOn) {
+        const ri = wxRisk(w);
+        m.bindTooltip(`${wxInfo(w.code)[0]} ${Math.round(w.temp)}°${ri >= 2 ? ' ⚠' : ''}`, { permanent: true, direction: 'top', offset: [0, -8], className: 'wx-tip' + (ri >= 2 ? ' risk' : '') });
+      } else m.bindTooltip(`${esc(o.gi)}${o.c[5] ? ' · ' + o.c[5] + ' Critical' : ''}`, { direction: 'top' });
       m.bindPopup(`<b>${esc(o.gi)}</b><br><small>${esc([lk.jenis, lk.teg, lk.ultg ? 'ULTG ' + lk.ultg : null, lk.status].filter(Boolean).join(' · '))}</small>
         ${loc ? `<br>📍 ${esc(loc)}` : ''}${lk.tgl ? `<br>Operasi sejak ${esc(lk.tgl)}` : ''}<br><small>${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}</small>
         ${w ? `<br>${wxInfo(w.code)[0]} ${wxInfo(w.code)[1]} · ${Math.round(w.temp)}°C · angin ${Math.round(w.wind)} km/j` : ''}
@@ -311,6 +314,7 @@
       m.addTo(layer); pts.push([o.lat, o.lon]);
     });
     $('#map-note').textContent = `${g.size} gardu induk · warna = kondisi aset terburuk · ukuran = jumlah aset`;
+    const wb = $('#wx-toggle'); if (wb) { wb.checked = S.wxOn; wb.onchange = () => { S.wxOn = wb.checked; localStorage.setItem('asdig-wxmap', S.wxOn ? '1' : '0'); renderMap(rows()); }; }
     if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 12 });
     setTimeout(() => map.invalidateSize(), 50);
   }
@@ -457,7 +461,8 @@
     return r;
   }
   const GI_LIST = (() => {
-    const m = new Map();
+    const m = new Map(); const C2 = window.GI_COORDS || {}; const LOK = new Map((D.lokasi || []).map((o) => [o.gi, o]));
+    Object.entries(C2).forEach(([gi, c]) => m.set(gi, { gi, ultg: (LOK.get(gi) || {}).ultg || (ALL.find((r) => r.gi === gi) || {}).ultg, lat: c[0], lon: c[1] }));
     ALL.forEach((r) => { if (r.lat != null && !m.has(r.gi)) m.set(r.gi, { gi: r.gi, ultg: r.ultg, lat: r.lat, lon: r.lon }); });
     return [...m.values()];
   })();
@@ -478,7 +483,8 @@
       });
       WX.at = new Date(); WX.err = null;
     } catch (e) { WX.err = e.message || String(e); }
-    renderWx(); if (map) renderMap(rows());
+    window.ASDIG_WX = { WX, wxInfo, wxRisk };
+    renderWx(); if (S.page.startsWith('PROG:')) render(); else if (map) renderMap(rows());
   }
   function renderWx() {
     const list = $('#wx-list'), sum = $('#wx-sum'), al = $('#wx-alert'), mini = $('#wx-mini');
